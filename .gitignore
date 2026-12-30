@@ -1,0 +1,19 @@
+# macOS system files
+.DS_Store
+
+# R history files
+.Rhistory
+.Rapp.history
+# FUSE placeholder files left by the folder bridge
+.fuse_hidden*
+
+# answer keys are never committed (knit-all.R keeps them in Dropbox)
+# [ _-] matches a space, underscore, or hyphen between the words
+*[Aa]nswer[ _-][Kk]ey*
+*[Oo]ptimal[ _-][Aa]nswers*
+*[Gg]old[ _-][Ss]tandard*
+*TA[ _-]Key*
+
+# R session files
+.RData
+.Rproj.user/
