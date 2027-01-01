@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distribution Explorer</title>
+<meta name="claude:search" content="Distribution Explorer is an interactive statistics teaching tool. A slider changes the skewness of a distribution of 2,000 simulated scores while the mean stays at 50 and the standard deviation at 10. Two histograms with density curves update together, one in original scores and one in z-scores, with the mean, the median, and a shaded band for the mean plus or minus two standard deviations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE classroom tool, projected: large, plain, one idea per picture (matches the ANOVA Explorer)
+   IDEA skewness changes the shape while the mean and SD stay fixed; z-scores keep the shape
+   PICTURE left: histogram and density curve in original scores; right: the same scores as z-scores
+   COLOUR white ground, slate ink, burnt orange accent for the 2 SD band and the highlighted score */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15191c);--ink:light-dark(#333f48,#e7ebee);--mute:light-dark(#6b7780,#9aa6ae);--rule:light-dark(#d9dee2,#323a40);--acc:light-dark(#bf5700,#ff8a3d);--panel:light-dark(#f4f6f7,#1d2226);--dot:light-dark(#333f48,#c9d1d6);--tail:light-dark(#f6d9c4,#5a3216);--bar:light-dark(#c3cbd1,#4a555d)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.lede{margin:0 0 22px;color:var(--mute);max-width:76ch}
+button{font:inherit;font-size:15px;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+svg text{font-family:"Source Sans 3",system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Distribution Explorer</h1>
+  <p class="lede">This tool shows what skewness does to the shape of a distribution. The mean is always 50 and the standard deviation is always 10. Use the first slider to change the skewness, and use the second to highlight one score. The left graph shows the scores, and the right graph shows the same scores converted to z-scores. The buttons under “Try” set up specific examples. Watch how the shape, the median, the kurtosis, and the band of scores within two standard deviations of the mean respond.</p>
+
+  <style>
+  .controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px 28px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 18px 6px;position:sticky;top:0;z-index:5}
+  .ctl label{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;gap:8px}
+  .ctl output{font-size:26px;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums}
+  .ctl small{display:block;color:var(--mute);font-size:14px}
+  input[type=range]{width:100%;height:34px;accent-color:var(--acc);cursor:pointer}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+  .row span{color:var(--mute);font-size:15px;margin-right:4px}
+  .ctl.kur{align-self:start;min-width:8.5em}
+  .ctl.kur small{max-width:14em}
+  @media(max-width:760px){.controls{gap:2px 16px;padding:8px 12px 4px}.ctl.kur{min-width:0}.ctl small{display:none}.ctl output{font-size:22px}}
+  </style>
+  <div class="controls">
+    <div class="ctl">
+      <label for="sk">Skewness <output id="skOut">0.0</output></label>
+      <input id="sk" type="range" min="-2" max="2" step="0.1" value="0">
+      <small>Negative = tail of low scores, 0 = symmetric, positive = tail of high scores</small>
+    </div>
+    <div class="ctl kur">
+      <label>Kurtosis <output id="kuOut" for="sk">0.0</output></label>
+      <small>Rises as the skew gets stronger; a normal curve has 0</small>
+    </div>
+    <div class="ctl">
+      <label for="hs">Highlighted score <output id="hsOut">65</output></label>
+      <input id="hs" type="range" min="20" max="80" step="1" value="65">
+      <small>One score, marked in orange on both graphs</small>
+    </div>
+  </div>
+  <div class="row" id="presets"><span>Try:</span></div>
+
+  <style>
+  .figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:14px}
+  .figs h2{font-size:20px;margin:0 0 2px;font-weight:700}
+  .figs p{margin:0 0 8px;color:var(--mute);font-size:15px;min-height:3em}
+  .fig{aspect-ratio:480/330}
+  .fig>svg{display:block;width:100%;height:100%}
+  .key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px;color:var(--mute)}
+  .key i{display:inline-block;width:26px;height:0;vertical-align:middle;margin-right:6px;border-top:3px solid var(--ink)}
+  .key i.md{border-top-style:dashed}
+  .key i.hl{border-top-color:var(--acc)}
+  .key i.bd{height:14px;border:0;background:var(--tail)}
+  @media(max-width:900px){.figs{gap:14px}.figs h2{font-size:17px}.figs p{font-size:14px}}
+  @media(max-width:560px){.figs{grid-template-columns:minmax(0,1fr)}.figs p{min-height:0}}
+  </style>
+  <div class="figs">
+    <div>
+      <h2>Raw Scores (mean = 50, SD = 10)</h2>
+      <p id="cap1">2,000 simulated scores. The shaded band is the mean ± 2 SD, from 30 to 70.</p>
+      <div class="fig"><svg id="g1" role="img" aria-label="Histogram and density curve of the scores"></svg></div>
+    </div>
+    <div>
+      <h2>z-Scores (mean = 0, SD = 1)</h2>
+      <p id="cap2">The same scores, converted with z = (score − 50) / 10. The shape does not change.</p>
+      <div class="fig"><svg id="g2" role="img" aria-label="Histogram and density curve of the z-scores"></svg></div>
+    </div>
+  </div>
+  <div class="key">
+    <span><i></i>Mean</span>
+    <span><i class="md"></i>Median</span>
+    <span><i class="hl"></i>Highlighted score</span>
+    <span><i class="bd"></i>Mean ± 2 SD</span>
+  </div>
+
+  <style>
+  .frac{margin-top:20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 32px;align-items:center;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px 20px}
+  .frac .lab{font-weight:700;font-size:19px}
+  .frac .calc{font-size:clamp(20px,2.4vw,28px);font-weight:700;font-variant-numeric:tabular-nums}
+  .frac .calc b{color:var(--acc);font-weight:800}
+  .feq{font-size:clamp(34px,4.4vw,54px);font-weight:800;color:var(--acc);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .sum{grid-column:1/-1;font-size:15px;color:var(--mute)}
+  .note{margin-top:14px;font-size:14px;color:var(--mute);max-width:92ch}
+  @media(max-width:600px){.frac{grid-template-columns:minmax(0,1fr)}}
+  </style>
+  <div class="frac">
+    <div>
+      <div class="lab">z-score of the highlighted score</div>
+      <div class="calc" id="zCalc">(score − mean) / SD = (<b>65</b> − 50) / 10</div>
+    </div>
+    <div class="feq" id="zEq">z = +1.50</div>
+    <div class="sum" id="zSum">A score of 65 is 1.50 standard deviations above the mean. It is higher than 93% of the scores.</div>
+  </div>
+
+  <p class="note">The skewness slider sets the skewness of the curve that the 2,000 simulated scores follow. After each change the scores are rescaled so that their mean is exactly 50 and their standard deviation is exactly 10. A z-score subtracts the mean and divides by the standard deviation, which changes the numbers on the axis but not the shape. Skewness and kurtosis are not independent: the more skewed the scores, the larger the kurtosis, because a long tail holds more extreme scores than a normal curve does. With a normal curve, about 95% of scores fall within two standard deviations of the mean. With a strongly skewed curve, one end of that band can extend past the lowest or highest score in the data. At the largest settings a few scores in the long tail fall beyond the edge of the graph.</p>
+</div>
+
+<script>
+const N = 2000, ZLO = -5, ZHI = 5, BIN = 0.25, YMAX = 0.95;
+
+function lgamma(x){
+  const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];
+  let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;
+  for(let j=0;j<6;j++)s+=c[j]/++y;
+  return -t+Math.log(2.5066282746310005*s/x);
+}
+// density of a standardized (mean 0, SD 1) curve with positive skewness a; a < 0.05 is the normal curve
+function pdfPos(z,a){
+  if(a<0.05)return Math.exp(-0.5*z*z)/2.5066282746310002;
+  const k=4/(a*a),r=2/a,g=k+z*r;
+  if(g<1e-9)return (Math.abs(k-1)<1e-6&&g>-1e-9)?r:0;
+  return Math.exp(Math.log(r)+(k-1)*Math.log(g)-g-lgamma(k));
+}
+// everything the page shows, computed from the skewness and the highlighted score
+function model(s,score){
+  const a=Math.abs(s),sign=s<0?-1:1,M=4000;
+  const lo=a<0.05?-8:Math.max(-8,-2/a),h=(lo+16-lo)/(M-1);
+  const zg=new Float64Array(M),cdf=new Float64Array(M);
+  let prev=pdfPos(lo,a);zg[0]=lo;
+  for(let i=1;i<M;i++){const z=lo+i*h,p=pdfPos(z,a);zg[i]=z;cdf[i]=cdf[i-1]+0.5*(prev+p)*h;prev=p}
+  const tot=cdf[M-1];for(let i=0;i<M;i++)cdf[i]/=tot;
+  const F=z=>{if(z<=lo)return 0;if(z>=zg[M-1])return 1;const x=(z-lo)/h,i=Math.floor(x);return cdf[i]+(cdf[i+1]-cdf[i])*(x-i)};
+  const Q=u=>{let l=0,r=M-1;while(r-l>1){const m=(l+r)>>1;if(cdf[m]<u)l=m;else r=m}const d=cdf[r]-cdf[l];return zg[l]+(d>0?(u-cdf[l])/d:0)*h};
+  let zs=new Float64Array(N),sum=0;
+  for(let i=0;i<N;i++){zs[i]=Q((i+0.5)/N);sum+=zs[i]}
+  const mean=sum/N;let ss=0;for(let i=0;i<N;i++)ss+=(zs[i]-mean)**2;
+  const sd=Math.sqrt(ss/(N-1));
+  for(let i=0;i<N;i++)zs[i]=(zs[i]-mean)/sd;
+  if(sign<0){const t=new Float64Array(N);for(let i=0;i<N;i++)t[i]=-zs[N-1-i];zs=t}
+  const nb=Math.round((ZHI-ZLO)/BIN),bins=new Float64Array(nb);let off=0;
+  for(let i=0;i<N;i++){const b=Math.floor((zs[i]-ZLO)/BIN);if(b<0||b>=nb)off++;else bins[b]+=1/(N*BIN)}
+  const med=sign*Q(0.5),within=F(2)-F(-2),z0=(score-50)/10;
+  const below=sign>0?F(z0):1-F(-z0);
+  return {s,a,sign,zs,bins,off,med,within,z0,below,min:zs[0],max:zs[N-1],pdf:z=>pdfPos(sign*z,a)};
+}
+
+if(typeof document!=='undefined'){
+const $=id=>document.getElementById(id);
+const W=480,H=330,L=14,R=14,T=58,B=54;
+const X=z=>L+(z-ZLO)/(ZHI-ZLO)*(W-L-R),Y=d=>H-B-Math.min(d,YMAX)/YMAX*(H-B-T);
+const f1=(v,d=1)=>v.toFixed(d).replace('-','−');
+const sgn=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2);
+
+function draw(svg,m,scores,uid){
+  const lab=z=>scores?String(Math.round(50+10*z)):String(z).replace('-','−');
+  let o='';
+  o+=`<rect x="${X(-2)}" y="${T}" width="${X(2)-X(-2)}" height="${H-B-T}" style="fill:var(--tail)"/>`;
+  for(let i=0;i<m.bins.length;i++){
+    if(m.bins[i]<=0)continue;
+    const z=ZLO+i*BIN,y=Y(m.bins[i]);
+    o+=`<rect x="${X(z)+0.5}" y="${y}" width="${X(z+BIN)-X(z)-1}" height="${H-B-y}" style="fill:var(--bar)"/>`;
+  }
+  let d='';
+  for(let i=0;i<=400;i++){const z=ZLO+i*(ZHI-ZLO)/400;d+=(i?'L':'M')+X(z).toFixed(1)+' '+Y(m.pdf(z)).toFixed(1)}
+  o+=`<path d="${d}" fill="none" style="stroke:var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  o+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" style="stroke:var(--ink)" stroke-width="2"/>`;
+  for(let z=ZLO;z<=ZHI;z++){
+    o+=`<line x1="${X(z)}" x2="${X(z)}" y1="${H-B}" y2="${H-B+6}" style="stroke:var(--ink)" stroke-width="1.5"/>`;
+    o+=`<text x="${X(z)}" y="${H-B+24}" text-anchor="middle" font-size="15">${lab(z)}</text>`;
+  }
+  o+=`<text x="${(L+W-R)/2}" y="${H-8}" text-anchor="middle" font-size="15" font-weight="600">${scores?'Score':'z-score'}</text>`;
+  const by=T-12,e1=scores?'30':'−2',e2=scores?'70':'+2';
+  o+=`<path d="M${X(-2)} ${by+6}V${by}H${X(2)}V${by+6}" fill="none" style="stroke:var(--acc)" stroke-width="2.5"/>`;
+  o+=`<text x="${X(-2)-7}" y="${by+5}" text-anchor="end" font-size="14" font-weight="700" style="fill:var(--acc)">mean − 2 SD = ${e1}</text>`;
+  o+=`<text x="${X(2)+7}" y="${by+5}" text-anchor="start" font-size="14" font-weight="700" style="fill:var(--acc)">mean + 2 SD = ${e2}</text>`;
+  const mv=scores?'50':'0',dv=scores?f1(50+10*m.med):f1(m.med,2);
+  const same=Math.abs(m.med)<0.02;
+  o+=`<line x1="${X(0)}" x2="${X(0)}" y1="22" y2="${H-B}" style="stroke:var(--ink)" stroke-width="2.5"/>`;
+  if(!same)o+=`<line x1="${X(m.med)}" x2="${X(m.med)}" y1="22" y2="${H-B}" style="stroke:var(--ink)" stroke-width="2.5" stroke-dasharray="7 5"/>`;
+  const right=m.med<=0;
+  o+=`<text x="${X(0)+(right?7:-7)}" y="16" text-anchor="${right?'start':'end'}" font-size="14" font-weight="700">${same?'mean = median = '+mv:'mean = '+mv}</text>`;
+  if(!same)o+=`<text x="${X(m.med)+(right?-7:7)}" y="16" text-anchor="${right?'end':'start'}" font-size="14" font-weight="700">median = ${dv}</text>`;
+  const hx=X(m.z0),hy=T+(H-B-T)*0.62;
+  o+=`<line x1="${hx}" x2="${hx}" y1="${hy}" y2="${H-B}" style="stroke:var(--acc)" stroke-width="3"/><circle cx="${hx}" cy="${H-B}" r="6" style="fill:var(--acc)"/>`;
+  o+=`<text x="${hx}" y="${hy-7}" text-anchor="middle" font-size="15" font-weight="800" style="fill:var(--acc)">${scores?Math.round(50+10*m.z0):'z = '+sgn(m.z0)}</text>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('preserveAspectRatio','xMidYMid meet');svg.innerHTML=o;
+}
+
+function render(){
+  const s=Math.round(parseFloat($('sk').value)*10)/10,score=parseInt($('hs').value,10);
+  const m=model(s,score);
+  $('skOut').textContent=f1(s);$('kuOut').textContent=f1(1.5*s*s);$('hsOut').textContent=score;
+  draw($('g1'),m,true,1);draw($('g2'),m,false,2);
+  const lowGap=m.min>-1.98,highGap=m.max<1.98;
+  const lo=50+10*m.min,hi=50+10*m.max;
+  $('cap1').textContent='2,000 simulated scores. The shaded band is the mean ± 2 SD, from 30 to 70.'+(lowGap?' No scores fall between 30 and '+Math.round(lo)+'.':highGap?' No scores fall between '+Math.round(hi)+' and 70.':'');
+  $('cap2').textContent='The same scores, converted with z = (score − 50) / 10. The shape does not change.'+(lowGap?' No z-scores fall between −2 and '+f1(m.min,2)+'.':highGap?' No z-scores fall between '+f1(m.max,2)+' and +2.':'');
+  $('zCalc').innerHTML='(score − mean) / SD = (<b>'+score+'</b> − 50) / 10';
+  $('zEq').textContent='z = '+sgn(m.z0);
+  const pct=Math.round(100*m.below),dist=Math.abs(m.z0).toFixed(2);
+  const where=m.z0===0?'exactly at the mean':dist+' standard deviations '+(m.z0>0?'above':'below')+' the mean';
+  const outside=score<lo-0.05||score>hi+0.05;
+  $('zSum').textContent='A score of '+score+' is '+where+'. '+(outside?'With this skewness, no score in the data is that '+(score<lo?'low':'high')+'.':'It is higher than '+(pct<1?'fewer than 1':pct>99?'more than 99':pct)+'% of the scores. That percentage changes with the skewness even though the z-score does not.');
+  document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed',String(parseFloat(b.dataset.s)===s)));
+}
+
+const presets=[['Strong negative skew',-1.5],['Symmetric',0],['Strong positive skew',1.5]];
+for(const [name,s] of presets){
+  const b=document.createElement('button');b.type='button';b.textContent=name;b.dataset.s=s;b.setAttribute('aria-pressed','false');
+  b.addEventListener('click',()=>{$('sk').value=s;render()});
+  $('presets').appendChild(b);
+}
+$('sk').addEventListener('input',render);$('hs').addEventListener('input',render);
+render();
+}
+if(typeof module!=='undefined')module.exports={model,pdfPos};
+</script>
+</body>
+</html>
