@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sampling Distribution Explorer</title>
+<meta name="claude:search" content="Sampling Distribution Explorer is an interactive statistics teaching tool. Buttons draw one, 100, or 10,000 random samples from a population with a mean of 50, and an animation drops each sample's scores out of the population curve and stacks each sample mean in a histogram underneath. Sliders set the sample size and the population standard deviation, and readouts compare the standard deviation of the sample means with the standard error formula.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE classroom tool, projected: large, plain, one idea per picture (matches the Distribution Explorer)
+   IDEA many hypothetical random samples each give a different mean; the spread of those means is the standard error
+   PICTURE three graphs on one axis: the population, one sample falling out of it, the sample means piling up
+   COLOUR white ground, slate ink for scores, burnt orange for sample means */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15191c);--ink:light-dark(#333f48,#e7ebee);--mute:light-dark(#6b7780,#9aa6ae);--rule:light-dark(#d9dee2,#323a40);--acc:light-dark(#bf5700,#ff8a3d);--panel:light-dark(#f4f6f7,#1d2226);--dot:light-dark(#333f48,#c9d1d6);--tail:light-dark(#f6d9c4,#5a3216);--bar:light-dark(#c3cbd1,#4a555d)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.lede{margin:0 0 22px;color:var(--mute);max-width:76ch}
+button{font:inherit;font-size:15px;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sampling Distribution Explorer</h1>
+  <p class="lede">This tool draws many hypothetical random samples from one population and records the mean of each sample. The population mean is always 50. Use the first slider to set how many scores are in each sample, and use the second to set how much individual scores differ from one another. Each orange block in the bottom graph is the mean of one sample. Watch how the center and the spread of the sample means respond.</p>
+
+  <style>
+  .controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px 28px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 18px 8px}
+  .ctl label,.ctl .lab{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;gap:8px}
+  .ctl output{font-size:26px;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums}
+  .ctl small{display:block;color:var(--mute);font-size:14px}
+  input[type=range]{width:100%;height:34px;accent-color:var(--acc);cursor:pointer}
+  .shape .lab{min-height:39px}
+  .shape div.b{display:flex;gap:6px;flex-wrap:wrap}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+  .row span{color:var(--mute);font-size:15px;margin-right:4px}
+  .dock{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 6px}
+  .bar{display:flex;justify-content:space-between;gap:8px 16px;margin-top:10px}
+  .draw,.tog{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .draw i{font-style:normal}
+  .draw span{font-weight:700}
+  button.go{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+  button.go:hover{background:var(--acc);border-color:var(--acc);color:#fff}
+  @media(max-width:860px){.dock,.bar{display:contents}.draw{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin-top:4px}.tog{margin-top:2px}.draw i{display:none}.draw button{padding:6px 12px}.controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 16px;padding:8px 12px}.shape{grid-column:1/-1}.shape .lab{min-height:0}.ctl small{display:none}.ctl output{font-size:22px}}
+  </style>
+  <div class="dock">
+  <div class="controls">
+    <div class="ctl">
+      <label for="nn">Sample size (N) <output id="nnOut">25</output></label>
+      <input id="nn" type="range" min="0" max="16" step="1" value="9">
+      <small>The number of scores in every sample</small>
+    </div>
+    <div class="ctl">
+      <label for="sd">Population standard deviation <output id="sdOut">10</output></label>
+      <input id="sd" type="range" min="5" max="12" step="1" value="10">
+      <small>How much individual scores differ from one another</small>
+    </div>
+    <div class="ctl shape">
+      <div class="lab">Population shape</div>
+      <div class="b" id="shapes"></div>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="draw">
+      <span>Draw:</span>
+      <button type="button" class="go" id="d1">1<i> sample</i></button>
+      <button type="button" class="go" id="d100">100<i> samples</i></button>
+      <button type="button" class="go" id="d1k">1,000<i> samples</i></button>
+      <button type="button" class="go" id="d10k">10,000<i> samples</i></button>
+      <button type="button" id="clr">Clear</button>
+    </div>
+    <div class="tog">
+      <button type="button" id="zoom" aria-pressed="false">Zoom in on the sample means</button>
+      <button type="button" id="curve" aria-pressed="false">Show normal curve</button>
+    </div>
+  </div>
+  </div>
+
+  <style>
+  .fig{margin-top:6px;height:clamp(400px,calc(100vh - 212px),660px)}
+  @media(max-width:860px){.fig{height:clamp(420px,calc(100vh - 70px),600px)}}
+  .fig canvas{display:block;width:100%;height:100%}
+  #probe{position:absolute;visibility:hidden}
+  </style>
+  <div class="fig"><canvas id="cv" role="img" aria-label="Three graphs on one axis: the population of scores, the most recent random sample with its mean, and a histogram of the means of all samples drawn so far. The numbers are repeated in the readouts below."></canvas></div>
+  <i id="probe"></i>
+
+  <style>
+  .reads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:10px}
+  .rd{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 16px}
+  .rd .k{font-weight:700;font-size:16px;line-height:1.25}
+  .rd .v{font-size:clamp(28px,3.6vw,44px);font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+  .rd.hot .v{color:var(--acc)}
+  .rd small{display:block;color:var(--mute);font-size:14px;line-height:1.3}
+  .note{margin-top:14px;font-size:14px;color:var(--mute);max-width:92ch}
+  @media(max-width:900px){.reads{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:480px){.reads{grid-template-columns:minmax(0,1fr)}}
+  </style>
+  <div class="reads">
+    <div class="rd"><div class="k">Samples drawn</div><div class="v" id="rN">0</div><small id="rNs">Each sample has 25 scores</small></div>
+    <div class="rd"><div class="k">Mean of the sample means</div><div class="v" id="rM">—</div><small>The population mean is 50</small></div>
+    <div class="rd hot"><div class="k">Standard deviation of the sample means</div><div class="v" id="rS">—</div><small>The standard error, estimated from the simulation</small></div>
+    <div class="rd"><div class="k">Standard error formula</div><div class="v" id="rF">2.00</div><small id="rFs">σ / √N = 10 / √25</small></div>
+  </div>
+
+  <p class="note">Every sample is a new set of random scores from the same population, so every sample gives a different mean. Sampling error is the distance between one sample mean and the population mean (X̄ − μ). The standard error is the expected size of that distance across many hypothetical random samples; it equals the population standard deviation divided by the square root of the sample size (σ / √N). The standard deviation of the orange blocks estimates the standard error, and it gets closer to the formula as more samples are drawn. Changing a slider or the population shape clears the samples, because the pile of means belongs to one sample size and one population. Scores and means beyond the edge of a graph are placed at the edge.</p>
+</div>
+
+<script>
+const MU=50, FINE=0.1, NF=1000, XLO=20, XHI=80;
+const NS=[2,3,4,5,6,8,10,15,20,25,30,40,50,75,100,150,200];
+const S={ni:9,sd:10,skew:0,zoom:false,curve:false};
+let fine=new Int32Array(NF),n=0,sum=0,sumsq=0,last=null,anim=null,raf=0,C={};
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const f1=v=>v.toFixed(1).replace('-','−'),f2=v=>v.toFixed(2).replace('-','−');
+const XB='X\u0304';
+
+/* ---------- random scores ---------- */
+function lgamma(x){
+  const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];
+  let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;
+  for(let j=0;j<6;j++)s+=c[j]/++y;
+  return -t+Math.log(2.5066282746310005*s/x);
+}
+// density of a standardized (mean 0, SD 1) curve with positive skewness a; a < 0.05 is the normal curve
+function pdfPos(z,a){
+  if(a<0.05)return Math.exp(-0.5*z*z)/2.5066282746310002;
+  const k=4/(a*a),r=2/a,g=k+z*r;
+  if(g<1e-9)return 0;
+  return Math.exp(Math.log(r)+(k-1)*Math.log(g)-g-lgamma(k));
+}
+function dens(x){const z=(x-MU)/S.sd;return pdfPos(S.skew<0?-z:z,Math.abs(S.skew))/S.sd}
+function rnorm(){let u=0;while(u===0)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())}
+function rgamma(k){
+  const d=k-1/3,c=1/Math.sqrt(9*d);
+  for(;;){
+    let x,v;do{x=rnorm();v=1+c*x}while(v<=0);
+    v=v*v*v;const u=Math.random();
+    if(u<1-0.0331*x*x*x*x)return d*v;
+    if(Math.log(u)<0.5*x*x+d*(1-v+Math.log(v)))return d*v;
+  }
+}
+function rz(){
+  const a=Math.abs(S.skew);if(a<0.05)return rnorm();
+  const k=4/(a*a),z=(rgamma(k)-k)/Math.sqrt(k);return S.skew<0?-z:z;
+}
+function newSample(){
+  const N=NS[S.ni],xs=new Float64Array(N);let s=0;
+  for(let i=0;i<N;i++){xs[i]=MU+S.sd*rz();s+=xs[i]}
+  return {xs,mean:s/N,u:Math.random()};
+}
+function record(m){
+  n++;sum+=m;sumsq+=m*m;
+  let b=Math.floor(m/FINE);if(b<0)b=0;if(b>=NF)b=NF-1;fine[b]++;
+}
+function clearAll(){fine=new Int32Array(NF);n=0;sum=0;sumsq=0;last=null;anim=null}
+
+/* ---------- geometry ---------- */
+function geo(){
+  const W=cv.clientWidth,H=cv.clientHeight,L=14,R=14,rm=Math.max(120,H-164);
+  const h1=Math.round(rm*0.22),h2=Math.round(rm*0.17);
+  const t1=26,b1=t1+h1,t2=b1+40,b2=t2+h2,t3=b2+58,b3=H-40;
+  const lo=S.zoom?40:XLO,hi=S.zoom?60:XHI;
+  const f=(S.zoom?2:5)*(W<520?2:1),nb=Math.round((hi-lo)/FINE/f);
+  const pw=W-L-R;
+  return {W,H,L,R,pw,h1,h2,h3:b3-t3,t1,b1,t2,b2,t3,b3,lo,hi,f,nb,bw:FINE*f,
+    X:x=>L+(Math.min(XHI,Math.max(XLO,x))-XLO)/(XHI-XLO)*pw,
+    X3:x=>L+(Math.min(hi,Math.max(lo,x))-lo)/(hi-lo)*pw,
+    small:W<520};
+}
+function dispHist(g){
+  const a=new Int32Array(g.nb),o=Math.round(g.lo/FINE);let max=0;
+  for(let j=0;j<g.nb;j++){let c=0;for(let i=0;i<g.f;i++)c+=fine[o+j*g.f+i];a[j]=c;if(c>max)max=c}
+  { // means beyond the range of the graph sit at the edge
+    let lo=0,hi=0;for(let i=0;i<o;i++)lo+=fine[i];for(let i=o+g.nb*g.f;i<NF;i++)hi+=fine[i];
+    a[0]+=lo;a[g.nb-1]+=hi;max=Math.max(max,a[0],a[g.nb-1]);
+  }
+  return {a,max};
+}
+function binOf(g,m){let j=Math.floor((m-g.lo)/g.bw);return j<0?0:j>=g.nb?g.nb-1:j}
+// stacked dot plot of one sample in the middle panel
+function layout(xs,g){
+  const N=xs.length;let r=N<=30?4.5:N<=60?3.5:N<=120?3:2.5,pts=[];
+  for(let it=0;it<4;it++){
+    const cols=new Map();let maxc=0;pts=[];
+    for(let i=0;i<N;i++){
+      const c=Math.floor((g.X(xs[i])-g.L)/(2*r)),k=cols.get(c)||0;cols.set(c,k+1);if(k+1>maxc)maxc=k+1;
+      pts.push({x:g.L+(c+0.5)*2*r,y:g.b2-r-k*2*r});
+    }
+    if(maxc*2*r<=g.h2)break;
+    r=Math.max(1.1,g.h2/(2*maxc)*0.97);
+  }
+  return {pts,r};
+}
+
+/* ---------- drawing ---------- */
+function colors(){const p=$('probe');for(const k of ['bg','ink','mute','rule','acc','dot','bar']){p.style.color='var(--'+k+')';C[k]=getComputedStyle(p).color}}
+function fit(){
+  const d=Math.min(2.5,window.devicePixelRatio||1),w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  ctx.setTransform(d,0,0,d,0,0);
+}
+function text(s,x,y,o={}){
+  ctx.font=(o.w||600)+' '+(o.s||15)+'px "Source Sans 3",system-ui,sans-serif';
+  ctx.textAlign=o.a||'left';ctx.textBaseline='alphabetic';ctx.fillStyle=o.c||C.ink;ctx.fillText(s,x,y);
+  return ctx.measureText(s).width;
+}
+function axis(g,y,Xf,lo,hi,step,labels){
+  ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(g.L,y);ctx.lineTo(g.W-g.R,y);ctx.stroke();
+  ctx.lineWidth=1.5;
+  for(let v=lo;v<=hi+1e-9;v+=step){
+    const x=Xf(v);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+5);ctx.stroke();
+    if(labels)text(String(Math.round(v)),x,y+19,{s:13,a:'center',w:400});
+  }
+}
+function muLine(x,y0,y1){
+  ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle=C.ink;ctx.lineWidth=1.5;ctx.globalAlpha=0.75;
+  ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x,y1);ctx.stroke();ctx.restore();
+}
+function dots(pts,r,upTo){
+  ctx.fillStyle=C.dot;ctx.globalAlpha=0.9;
+  for(let i=0;i<pts.length&&i<upTo;i++){ctx.beginPath();ctx.arc(pts[i].x,pts[i].y,Math.max(1,r-0.6),0,6.2832);ctx.fill()}
+  ctx.globalAlpha=1;
+}
+function meanMark(g,m,grow){
+  const x=g.X(m),y0=g.b2-(g.h2+6)*grow;
+  ctx.strokeStyle=C.acc;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,g.b2);ctx.lineTo(x,y0);ctx.stroke();
+  ctx.fillStyle=C.acc;ctx.beginPath();ctx.moveTo(x,g.b2+2);ctx.lineTo(x-7,g.b2+12);ctx.lineTo(x+7,g.b2+12);ctx.closePath();ctx.fill();
+}
+const ease=t=>t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const A=750,B=250,CD=600;
+
+function render(now){
+  fit();
+  const g=geo(),N=NS[S.ni];
+  ctx.clearRect(0,0,g.W,g.H);
+
+  /* population */
+  text('Population',g.L,16,{w:700,s:g.small?15:17});
+  text('σ = '+S.sd,g.W-g.R,16,{a:'right',c:C.mute});
+  text('μ = 50',g.X(MU),16,{a:'center',w:700});
+  let pk=0;for(let x=XLO;x<=XHI;x+=0.25)pk=Math.max(pk,dens(x));
+  const PX=px=>XLO+px/g.pw*(XHI-XLO);
+  const PY=x=>g.b1-dens(x)/pk*0.92*g.h1;
+  ctx.beginPath();ctx.moveTo(g.L,g.b1);
+  for(let px=0;px<=g.pw;px+=2)ctx.lineTo(g.L+px,PY(PX(px)));
+  ctx.lineTo(g.W-g.R,g.b1);ctx.closePath();
+  ctx.fillStyle=C.bar;ctx.globalAlpha=0.55;ctx.fill();ctx.globalAlpha=1;
+  ctx.beginPath();
+  for(let px=0;px<=g.pw;px+=2){const y=PY(PX(px));px?ctx.lineTo(g.L+px,y):ctx.moveTo(g.L+px,y)}
+  ctx.strokeStyle=C.ink;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.stroke();
+  axis(g,g.b1,g.X,XLO,XHI,10,false);
+  muLine(g.X(MU),g.t1-4,g.b1);
+
+  /* one sample */
+  const one=anim&&anim.type==='one'?anim:null,smp=one?one.s:last;
+  const el=one?now-one.t0:0;
+  text(g.small?'One sample (N = '+N+')':'One random sample (N = '+N+')',g.L,g.t2-12,{w:700,s:g.small?15:17});
+  muLine(g.X(MU),g.t2-4,g.b2);
+  let fly=null;
+  if(smp){
+    const lay=layout(smp.xs,g);
+    if(one&&el<A){
+      ctx.fillStyle=C.dot;ctx.globalAlpha=0.9;
+      for(let i=0;i<lay.pts.length;i++){
+        const p=Math.min(1,Math.max(0,(el/A-i/lay.pts.length*0.45)/0.55));if(p<=0)continue;
+        const q=p*p,x=g.X(smp.xs[i]),sy=g.b1-(g.b1-PY(Math.min(XHI,Math.max(XLO,smp.xs[i]))))*one.ys[i]-lay.r;
+        ctx.beginPath();ctx.arc(x+(lay.pts[i].x-x)*q,sy+(lay.pts[i].y-sy)*q,Math.max(1,lay.r-0.6),0,6.2832);ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }else{
+      dots(lay.pts,lay.r,1e9);
+      const grow=one?Math.min(1,(el-A)/B):1;
+      meanMark(g,smp.mean,grow);
+      const err=smp.mean-MU,sg=(err>=0?'+':'−')+Math.abs(err).toFixed(1);
+      const long=XB+' = '+f1(smp.mean)+'   sampling error = '+sg,short=XB+' = '+f1(smp.mean)+' (error '+sg+')';
+      ctx.font='700 15px "Source Sans 3",system-ui,sans-serif';
+      const room=g.pw-(g.small?150:230);
+      text(ctx.measureText(long).width<=room?long:short,g.W-g.R,g.t2-12,{a:'right',w:700,c:C.acc});
+      if(one&&el>=A+B)fly=Math.min(1,(el-A-B)/CD);
+    }
+  }else{
+    text('Draw 1 sample to begin.',g.L+g.pw/2,g.t2+g.h2/2,{a:'center',c:C.mute,w:400});
+  }
+  axis(g,g.b2,g.X,XLO,XHI,10,true);
+
+  /* zoom guides */
+  if(S.zoom){
+    ctx.save();ctx.setLineDash([3,4]);ctx.strokeStyle=C.mute;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(g.X(40),g.b2+24);ctx.lineTo(g.L,g.t3-30);ctx.moveTo(g.X(60),g.b2+24);ctx.lineTo(g.W-g.R,g.t3-30);ctx.stroke();ctx.restore();
+  }
+
+  /* sample means */
+  const h=dispHist(g);
+  text(g.small?'Sample means':'Means of all the samples so far',g.L,g.t3-12,{w:700,s:g.small?15:17});
+  text(n.toLocaleString('en-US')+(n===1?' sample':' samples'),g.W-g.R,g.t3-12,{a:'right',c:C.mute});
+  const bwpx=g.pw/g.nb;
+  let tj=-1;if(fly!==null){tj=binOf(g,smp.mean)}
+  const maxc=Math.max(h.max,tj>=0?h.a[tj]+1:0,1),u=Math.min(7,g.h3/maxc);
+  ctx.fillStyle=C.acc;
+  const gapx=bwpx>=3?1:0,blocks=u>=4;
+  for(let j=0;j<g.nb;j++){
+    const c=h.a[j];if(!c)continue;
+    const x=g.L+j*bwpx+gapx/2,w=Math.max(1,bwpx-gapx);
+    if(blocks){for(let k=0;k<c;k++)ctx.fillRect(x,g.b3-(k+1)*u,w,u-1)}
+    else ctx.fillRect(x,g.b3-c*u,w,c*u);
+  }
+  if(S.curve&&n>0){
+    const se=S.sd/Math.sqrt(N);
+    ctx.save();ctx.beginPath();ctx.rect(g.L,g.t3-2,g.pw,g.h3+2);ctx.clip();ctx.beginPath();
+    for(let px=0;px<=g.pw;px+=1){
+      const x=g.lo+px/g.pw*(g.hi-g.lo),z=(x-MU)/se,d=Math.exp(-0.5*z*z)/(se*2.5066282746310002);
+      const y=g.b3-d*n*g.bw*u;px?ctx.lineTo(g.L+px,y):ctx.moveTo(g.L+px,y);
+    }
+    ctx.strokeStyle=C.ink;ctx.lineWidth=2.5;ctx.stroke();ctx.restore();
+  }
+  if(!n&&!one)text('The mean of each sample lands here.',g.L+g.pw/2,g.t3+g.h3/2,{a:'center',c:C.mute,w:400});
+  muLine(g.X3(MU),g.t3-4,g.b3);
+  axis(g,g.b3,g.X3,g.lo,g.hi,S.zoom?(g.small?5:2):10,true);
+  text('Sample mean',g.L+g.pw/2,g.b3+36,{a:'center',s:14});
+  if(fly!==null){
+    const q=ease(fly),x0=g.X(smp.mean),y0=g.b2+6,x1=g.L+(tj+0.5)*bwpx,y1=g.b3-(h.a[tj]+0.5)*u;
+    const w=Math.max(6,bwpx-gapx),hh=Math.max(5,u-1);
+    ctx.fillStyle=C.acc;ctx.fillRect(x0+(x1-x0)*q-w/2,y0+(y1-y0)*q-hh/2,w,hh);
+  }
+  readouts();
+}
+function readouts(){
+  const N=NS[S.ni];
+  $('rN').textContent=n.toLocaleString('en-US');
+  $('rNs').textContent='Each sample has '+N+' scores';
+  $('rM').textContent=n?f2(sum/n):'—';
+  $('rS').textContent=n>1?f2(Math.sqrt(Math.max(0,(sumsq-sum*sum/n)/(n-1)))):'—';
+  $('rF').textContent=f2(S.sd/Math.sqrt(N));
+  $('rFs').textContent='σ / √N = '+S.sd+' / √'+N;
+}
+
+/* ---------- animation ---------- */
+function step(now){
+  if(!anim)return;
+  if(anim.t0===null)anim.t0=now;
+  const el=now-anim.t0;
+  if(anim.type==='one'){
+    if(el>=A+B+CD){record(anim.s.mean);last=anim.s;anim=null}
+  }else{
+    const t=Math.min(1,el/anim.dur),target=Math.round(anim.total*t);
+    while(anim.done<target){last=newSample();record(last.mean);anim.done++}
+    if(t>=1)anim=null;
+  }
+}
+function frame(now){raf=0;step(now);render(now);if(anim)kick()}
+function kick(){if(!raf)raf=requestAnimationFrame(frame)}
+function finishNow(){
+  if(!anim)return;
+  if(anim.type==='one'){record(anim.s.mean);last=anim.s}
+  else while(anim.done<anim.total){last=newSample();record(last.mean);anim.done++}
+  anim=null;
+}
+function drawMany(k){
+  finishNow();
+  if(k===1){
+    const s=newSample();
+    if(reduce.matches){record(s.mean);last=s}
+    else{const ys=new Float64Array(s.xs.length);for(let i=0;i<ys.length;i++)ys[i]=Math.random();anim={type:'one',s,ys,t0:null}}
+  }else if(reduce.matches){for(let i=0;i<k;i++){last=newSample();record(last.mean)}}
+  else anim={type:'batch',total:k,done:0,dur:k>=1000?2800:3200,t0:null};
+  kick();
+}
+
+/* ---------- controls ---------- */
+function sync(){
+  $('nn').value=S.ni;$('sd').value=S.sd;
+  $('nnOut').textContent=NS[S.ni];$('sdOut').textContent=S.sd;
+  document.querySelectorAll('#shapes button').forEach(b=>b.setAttribute('aria-pressed',String(parseFloat(b.dataset.s)===S.skew)));
+  $('zoom').setAttribute('aria-pressed',String(S.zoom));$('curve').setAttribute('aria-pressed',String(S.curve));
+}
+function change(p){Object.assign(S,p);clearAll();sync();kick()}
+for(const [name,s] of [['Negative skew',-1.5],['Symmetric',0],['Positive skew',1.5]]){
+  const b=document.createElement('button');b.type='button';b.textContent=name;b.dataset.s=s;
+  b.addEventListener('click',()=>change({skew:s}));$('shapes').appendChild(b);
+}
+$('nn').addEventListener('input',e=>change({ni:parseInt(e.target.value,10)}));
+$('sd').addEventListener('input',e=>change({sd:parseInt(e.target.value,10)}));
+$('d1').addEventListener('click',()=>drawMany(1));
+$('d100').addEventListener('click',()=>drawMany(100));
+$('d1k').addEventListener('click',()=>drawMany(1000));
+$('d10k').addEventListener('click',()=>drawMany(10000));
+$('clr').addEventListener('click',()=>{clearAll();kick()});
+$('zoom').addEventListener('click',()=>{finishNow();S.zoom=!S.zoom;sync();kick()});
+$('curve').addEventListener('click',()=>{S.curve=!S.curve;sync();kick()});
+
+function start(d){
+  if(d&&typeof d.ni==='number')Object.assign(S,{ni:d.ni,sd:d.sd,skew:d.skew,zoom:!!d.zoom,curve:!!d.curve});
+  colors();sync();kick();
+  new ResizeObserver(()=>kick()).observe(cv);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{colors();kick()});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>kick());
+}
+window.claude?.hot?.snapshot(()=>({...S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
